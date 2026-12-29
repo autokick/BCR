@@ -1,0 +1,41 @@
+name: Keep scheduled workflows alive
+
+# GitHub disables scheduled workflows after 60 days without repository
+# activity. This fork only pushes when upstream tags a release, so a quiet
+# upstream would silently stop the patched-release schedule. Re-enabling the
+# workflows through the API resets that timer without adding commits.
+
+on:
+  schedule:
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    name: Re-enable scheduled workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-enable workflows through the API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          for workflow in patched-release.yml keepalive.yml; do
+            gh api --method PUT \
+              "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/enable"
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}" --jq '.state')"
+            echo "${workflow}: ${state}"
+            if [[ "${state}" != "active" ]]; then
+              echo "::error::${workflow} is ${state} after re-enable"
+              exit 1
+            fi
+          done
