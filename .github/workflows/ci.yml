@@ -13,6 +13,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Fetch upstream release tags
+        # The build derives its version from `git describe`, which needs
+        # upstream's annotated v* tags. GitHub forks do not copy tags; without
+        # them the build script falls back to a RevCommit input property that
+        # overflows the stack when Gradle serializes it (:app:archive).
+        run: git fetch --no-tags https://github.com/chenxiaolong/BCR.git '+refs/tags/v*:refs/tags/v*'
+
       - name: Validate gradle wrapper checksum
         uses: gradle/actions/wrapper-validation@f29f5a9d7b09a7c6b29859002d29d24e1674c884 # v5.0.1
 
